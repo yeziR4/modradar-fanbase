@@ -1,36 +1,38 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ModRadar
 
-## Getting Started
+An AI moderation copilot for Discord, powered by the FanBase MCP. ModRadar retrieves real channel activity, filters a recent human-message window, surfaces explainable moderation and community signals, and records moderator decisions without autonomously enforcing punishment.
 
-First, run the development server:
+## What works
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- FanBase OAuth with PKCE and dynamic client registration
+- Discord server and channel discovery
+- Manual and scheduled scans via FanBase `lookup_socials`
+- 48-hour filtering and bot-noise exclusion
+- Safety, support, conflict, question, product-intent and positive-signal classification
+- Theme clustering, known-fan context and source-message links
+- Moderator review decisions stored in Postgres
+- Railway-ready web and cron services
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Local setup
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Copy `.env.example` to `.env.local` and fill the values.
+2. Create a Postgres database.
+3. Run `npm install` and `npm run dev`.
+4. Open the site and connect a FanBase organization with a Discord Bot integration.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Tables are created automatically on first use.
 
-## Learn More
+## Railway deployment
 
-To learn more about Next.js, take a look at the following resources:
+1. Push this repository to GitHub and create a Railway project from it.
+2. Add Railway Postgres.
+3. Set `DATABASE_URL`, `MODRADAR_SECRET`, `CRON_SECRET`, and `MODRADAR_INTERNAL_URL` on the web service.
+4. Generate a public domain for the web service and use it as `MODRADAR_INTERNAL_URL`.
+5. Create a second service from the same repository. Set its start command to `npm run cron`.
+6. Give the cron service the same four variables and set its Cron Schedule to `*/30 * * * *`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Railway evaluates cron schedules in UTC. The job scans all connected workspaces, stores fresh snapshots, and exits. Railway skips a scheduled run if the previous one is still active.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Safety boundary
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+ModRadar does not delete messages, warn, timeout, ban, or change roles. Those enforcement operations belong behind a separately permissioned Discord bot and must follow an explicit moderator decision.

@@ -1,0 +1,14 @@
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+export const FANBASE={authorize:"https://api.copilot.fanbase.gg/authorize",register:"https://api.copilot.fanbase.gg/register",token:"https://api.copilot.fanbase.gg/token",mcp:"https://api.copilot.fanbase.gg/mcp",resource:"https://api.copilot.fanbase.gg/mcp",scope:"mcp:tools"};
+export type Token={accessToken:string;refreshToken?:string;clientId:string;expiresAt?:number};
+export type Pending={state:string;verifier:string;clientId:string;redirectUri:string;workspaceId:string};
+const b64=(bytes:Uint8Array)=>Buffer.from(bytes).toString("base64url");
+async function key(){const secret=process.env.MODRADAR_SECRET;if(!secret||secret.length<32)throw new Error("MODRADAR_SECRET must be at least 32 characters");const digest=await crypto.subtle.digest("SHA-256",encoder.encode(secret));return crypto.subtle.importKey("raw",digest,"AES-GCM",false,["encrypt","decrypt"])}
+export async function seal(value:unknown){const iv=crypto.getRandomValues(new Uint8Array(12));const encrypted=await crypto.subtle.encrypt({name:"AES-GCM",iv},await key(),encoder.encode(JSON.stringify(value)));return `${b64(iv)}.${b64(new Uint8Array(encrypted))}`}
+export async function unseal<T>(value?:string|null):Promise<T|null>{if(!value)return null;try{const[iv,payload]=value.split(".");const data=await crypto.subtle.decrypt({name:"AES-GCM",iv:Buffer.from(iv,"base64url")},await key(),Buffer.from(payload,"base64url"));return JSON.parse(decoder.decode(data)) as T}catch{return null}}
+export const random=(size=32)=>b64(crypto.getRandomValues(new Uint8Array(size)));
+export async function challenge(value:string){return b64(new Uint8Array(await crypto.subtle.digest("SHA-256",encoder.encode(value))))}
+export function readCookie(request:Request,name:string){const hit=(request.headers.get("cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith(`${name}=`));return hit?decodeURIComponent(hit.slice(name.length+1)):null}
+export const cookie=(name:string,value:string,maxAge:number)=>`${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+export async function refresh(token:Token){if(!token.expiresAt||token.expiresAt>Date.now()+60_000||!token.refreshToken)return token;const body=new URLSearchParams({grant_type:"refresh_token",refresh_token:token.refreshToken,client_id:token.clientId,scope:FANBASE.scope,resource:FANBASE.resource});const response=await fetch(FANBASE.token,{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body});if(!response.ok)throw new Error("FanBase session expired");const data=await response.json() as {access_token:string;refresh_token?:string;expires_in?:number};return{accessToken:data.access_token,refreshToken:data.refresh_token||token.refreshToken,clientId:token.clientId,expiresAt:data.expires_in?Date.now()+data.expires_in*1000:undefined}}

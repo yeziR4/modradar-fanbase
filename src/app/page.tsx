@@ -1,69 +1,21 @@
-import Image from "next/image";
-import styles from "./page.module.css";
-
-export default function Home() {
-  return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
-  );
-}
+"use client";
+import{useEffect,useState}from"react";
+type Flag={message:{id:string;content:string;author:string;createdAt:string;url:string};label:string;priority:string;score:number;confidence:number;reason:string;suggestedAction:string};
+type Report={stats:{messages:number;authors:number;critical:number;needsReview:number};flags:Flag[];themes:Array<{name:string;count:number}>;knownFans:Array<{identifiers?:string[];tier?:{name?:string}}> ;channel:string;scannedAt:string};
+export default function Home(){const[status,setStatus]=useState<{connected:boolean;server?:string;channel?:string}|null>(null),[report,setReport]=useState<Report|null>(null),[scanning,setScanning]=useState(false),[selected,setSelected]=useState<Flag|null>(null),[notice,setNotice]=useState("");
+async function load(){const s=await fetch("/api/status").then(r=>r.json());setStatus(s);if(s.connected){const data=await fetch("/api/scan").then(r=>r.json());if(data.report)setReport(data.report)}}useEffect(()=>{void load()},[]);
+async function scan(){setScanning(true);setNotice("");const response=await fetch("/api/scan",{method:"POST"});const data=await response.json();setScanning(false);if(response.ok)setReport(data);else setNotice(data.error||"Scan failed")}
+async function decide(flag:Flag,decision:string){await fetch("/api/decisions",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({messageId:flag.message.id,decision})});setNotice(`${decision[0].toUpperCase()+decision.slice(1)} saved to the review log.`);setSelected(null)}
+return <main><nav><a className="brand" href="#top"><span>MR</span>ModRadar</a><div><a href="#radar">Live radar</a><a href="#how">How it works</a></div></nav>
+<header id="top"><div className="heroCopy"><span className="kicker">FANBASE MCP × DISCORD</span><h1>Catch the signal.<br/><i>Keep the human.</i></h1><p>An AI moderation copilot that finds unanswered questions, safety risks, recurring issues and community opportunities—without taking control away from moderators.</p><div className="actions">{status?.connected?<a href="#radar" className="primary">Open live radar ↓</a>:<a href="/api/oauth/start" className="primary">Connect FanBase ↗</a>}<a href="#how" className="secondary">See the workflow</a></div><small>Read first. Explain every flag. Act only after approval.</small></div>
+<div className="poster"><div className="posterTop"><b>MOD<br/>RADAR</b><span>ALWAYS<br/>LISTENING<br/>NEVER RULING</span></div><div className="radarArt"><div className="orbit o1"/><div className="orbit o2"/><div className="radarCore">!</div><span className="blip b1">?</span><span className="blip b2">+</span><span className="blip b3">↗</span></div><p>One channel. One scan.<br/>Every important moment<br/>brought into focus.</p></div></header>
+<section className="ticker"><span>UNANSWERED QUESTIONS</span><b>✦</b><span>SAFETY SIGNALS</span><b>✦</b><span>COMMUNITY PULSE</span><b>✦</b><span>HUMAN APPROVAL</span></section>
+<section id="radar" className="radarSection"><div className="sectionTitle"><div><span>LIVE OPERATIONS DESK</span><h2>What needs attention now?</h2></div>{status?.connected?<button onClick={scan} disabled={scanning}>{scanning?"Scanning #general…":"Run fresh scan"}</button>:<a href="/api/oauth/start">Connect Discord through FanBase</a>}</div>
+{status?.connected?<div className="connection"><span className="dot"/><b>{status.server}</b><span>#{status.channel}</span><small>FanBase connection healthy</small></div>:<div className="empty"><b>Connect a Discord community to begin</b><p>FanBase handles authentication and message retrieval. ModRadar turns the result into an explainable review queue.</p></div>}
+{notice&&<div className="notice">{notice}</div>}{report&&<><div className="metrics"><article><span>MESSAGES</span><strong>{report.stats.messages}</strong><small>last 48 hours</small></article><article><span>MEMBERS</span><strong>{report.stats.authors}</strong><small>active authors</small></article><article className="danger"><span>CRITICAL</span><strong>{report.stats.critical}</strong><small>safety review</small></article><article><span>REVIEW</span><strong>{report.stats.needsReview}</strong><small>moderator decisions</small></article></div>
+<div className="opsGrid"><div className="queue"><div className="panelHead"><div><span>PRIORITY QUEUE</span><h3>Explainable flags</h3></div><b>{report.flags.length}</b></div>{report.flags.length?report.flags.map(flag=><button className={`flag ${flag.priority}`} key={flag.message.id} onClick={()=>setSelected(flag)}><span className="score">{flag.score}</span><div><div className="flagMeta"><b>{flag.label}</b><span>{flag.confidence}% confidence</span></div><p>{flag.message.content}</p><small>@{flag.message.author} · {new Date(flag.message.createdAt).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</small></div><i>→</i></button>):<div className="empty"><b>Quiet channel</b><p>No review signals were found in the current window.</p></div>}</div>
+<aside><article className="pulse"><span>COMMUNITY PULSE</span><h3>Emerging themes</h3>{report.themes.map(t=><div key={t.name}><b>{t.name}</b><span>{t.count} messages</span><i style={{width:`${Math.min(100,t.count*18)}%`}}/></div>)}</article><article className="members"><span>KNOWN MEMBERS</span><h3>{report.knownFans.length} FanBase matches</h3>{report.knownFans.slice(0,5).map((f,i)=><div key={i}><b>@{f.identifiers?.[0]}</b><small>{f.tier?.name||"Known fan"}</small></div>)}</article><article className="schedule"><span>AUTOMATED WATCH</span><h3>Every 30 minutes</h3><p>Railway wakes the scanner, retrieves recent channel activity through FanBase, stores a snapshot, then exits.</p><b>Next run · Railway cron</b></article></aside></div></>}
+</section>
+<section id="how" className="how"><span>THE OPERATING LOOP</span><h2>AI watches the room.<br/>Moderators make the call.</h2><div>{[["01","RETRIEVE","FanBase securely reads the selected Discord channel."],["02","UNDERSTAND","ModRadar filters recent human messages, clusters issues and explains every classification."],["03","REVIEW","A moderator approves, dismisses, escalates, resolves or creates an FAQ candidate."],["04","ACT SAFELY","Approved enforcement can be handed to a separate Discord bot with scoped permissions."]].map(x=><article key={x[0]}><b>{x[0]}</b><span>{x[1]}</span><p>{x[2]}</p></article>)}</div></section>
+<footer><a className="brand" href="#top"><span>MR</span>ModRadar</a><p>Built with FanBase MCP · Scheduled on Railway · Humans stay in control</p></footer>
+{selected&&<div className="modal" onClick={()=>setSelected(null)}><article onClick={e=>e.stopPropagation()}><button className="close" onClick={()=>setSelected(null)}>×</button><span className={`badge ${selected.priority}`}>{selected.label}</span><h2>@{selected.message.author}</h2><blockquote>{selected.message.content}</blockquote><div className="why"><b>Why ModRadar flagged this</b><p>{selected.reason}</p><small>{selected.confidence}% confidence · priority {selected.score}/100</small></div><div className="suggest"><b>Suggested action</b><p>{selected.suggestedAction}</p></div><a href={selected.message.url} target="_blank">Open source message ↗</a><div className="decision"><button onClick={()=>decide(selected,"resolved")}>Mark resolved</button><button onClick={()=>decide(selected,"faq")}>Create FAQ</button><button onClick={()=>decide(selected,"escalate")}>Escalate</button><button className="dismiss" onClick={()=>decide(selected,"dismiss")}>Dismiss</button></div></article></div>}</main>}
